@@ -5,14 +5,35 @@
    网页可播判定：预置线路经 2026-12-05 实测（CORS/https/编码），见 WEB_VERIFIED；
    自行导入的线路按 https 规则判定，播放失败时给出真实原因，不假装能播。 */
 
-/* 读取顺序：raw 源站最先（永远最新，5 秒超时），再 jsDelivr 三节点兜底。
-   2026-12-05 实测 jsDelivr @main 分支解析有延迟（purge 后仍返回旧文件），故 raw 优先保新鲜、jsDelivr 保国内可达。 */
-var CHANNEL_URLS = [
-  "https://raw.githubusercontent.com/bin999tool/shenghuogongjuxiang-update/main/channels.json",
-  "https://gcore.jsdelivr.net/gh/bin999tool/shenghuogongjuxiang-update@main/channels.json",
-  "https://testingcf.jsdelivr.net/gh/bin999tool/shenghuogongjuxiang-update@main/channels.json",
-  "https://cdn.jsdelivr.net/gh/bin999tool/shenghuogongjuxiang-update@main/channels.json"
-];
+/* 数据源（与电视版 1.1.2 相同策略）：先解析两个仓库当前提交号，走 jsDelivr @<sha>
+   钉版地址（绕开 @main 分支缓存延迟）；再并行拉全部镜像，取 version 最高的一份，
+   同版本优先 tv-data。2026-12-05 实测：@main 分支缓存可滞留数小时（purge 无效），
+   钉版/statically/githack/Pages 均可拿到最新。 */
+var DATA_REPOS = ["bin999tool/tv-data", "bin999tool/shenghuogongjuxiang-update"];
+var JSD_NODES = ["cdn", "gcore", "testingcf"];
+function staticChannelUrls() {
+  var urls = [];
+  DATA_REPOS.forEach(function (repo) {
+    JSD_NODES.forEach(function (n) { urls.push("https://" + n + ".jsdelivr.net/gh/" + repo + "@main/channels.json"); });
+    if (repo === "bin999tool/tv-data") urls.push("https://bin999tool.github.io/tv-data/channels.json");
+    urls.push("https://cdn.statically.io/gh/" + repo + "/main/channels.json");
+    urls.push("https://raw.githack.com/" + repo + "/main/channels.json");
+    urls.push("https://raw.githubusercontent.com/" + repo + "/main/channels.json");
+  });
+  return urls;
+}
+function resolveRepoSha(repo) {
+  var shaRe = /^[0-9a-f]{40}$/;
+  return fetchJson("https://data.jsdelivr.com/v1/packages/gh/" + repo + "/resolved?branch=main")
+    .then(function (j) { return (j && shaRe.test(j.version || "")) ? j.version : null; })
+    .catch(function () { return null; })
+    .then(function (sha) {
+      if (sha) return sha;
+      return fetchJson("https://api.github.com/repos/" + repo + "/commits/main")
+        .then(function (j) { return (j && shaRe.test(j.sha || "")) ? j.sha : null; })
+        .catch(function () { return null; });
+    });
+}
 var FALLBACK_URL = "channels.fallback.json";
 /* 节目单备用源：broadcastatlas 指南不带跨域头，浏览器读不到；epg.pw 国内指南带跨域头，按频道名匹配 */
 var EPG_FALLBACKS = [
@@ -64,7 +85,7 @@ function lineStatus(channel, line) {
   if (!line || !line.url) return { ok: false, reason: "待添加源" };
   var url = String(line.url);
   if (url.indexOf("http://") === 0 && location.protocol === "https:") {
-    return { ok: false, reason: "网页暂不支持 · 需要http（https页面播不了http线路）" };
+    return { ok: false, reason: "网页暂不支持 · http 线路（浏览器禁止 https 页面播放 http），电视版可看" };
   }
   var v = WEB_VERIFIED[channel.id];
   if (v === "playable") return { ok: true, reason: "网页可播放" };
@@ -97,13 +118,28 @@ function fetchJson(url) {
   }).catch(function (e) { if (timer) clearTimeout(timer); throw e; });
 }
 function fetchChannels() {
-  var i = 0;
-  function next() {
-    if (i >= CHANNEL_URLS.length) return Promise.reject(new Error("all nodes failed"));
-    var url = CHANNEL_URLS[i++];
-    return fetchJson(url + "?t=" + Date.now()).catch(next);
-  }
-  return next();
+  return Promise.all(DATA_REPOS.map(resolveRepoSha)).then(function (shas) {
+    var urls = [];
+    DATA_REPOS.forEach(function (repo, i) {
+      var sha = shas[i];
+      if (sha) JSD_NODES.forEach(function (n) { urls.push("https://" + n + ".jsdelivr.net/gh/" + repo + "@" + sha + "/channels.json"); });
+    });
+    urls = urls.concat(staticChannelUrls());
+    var t = Date.now();
+    return Promise.all(urls.map(function (url) {
+      return fetchJson(url + (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + t)
+        .then(function (data) { return (data && Array.isArray(data.channels)) ? data : null; })
+        .catch(function () { return null; });
+    })).then(function (docs) {
+      var best = null;
+      docs.forEach(function (d) {
+        if (!d) return;
+        if (!best || (d.version || 0) > (best.version || 0)) best = d;
+      });
+      if (!best) throw new Error("all sources failed");
+      return best;
+    });
+  });
 }
 function applyData(data, sourceLabel) {
   if (!data || !Array.isArray(data.channels)) return false;
@@ -385,7 +421,18 @@ function renderGrid() {
     });
   });
   grid.querySelectorAll("[data-fav]").forEach(function (b) {
-    b.addEventListener("click", function () { toggleFav(b.getAttribute("data-fav")); });
+    b.addEventListener("click", function (ev) { ev.stopPropagation(); toggleFav(b.getAttribute("data-fav")); });
+  });
+  // Whole card is tappable (phones): tapping anywhere on a playable card
+  // switches to that channel; unplayable cards explain why instead of doing nothing.
+  grid.querySelectorAll(".card").forEach(function (card, idx) {
+    card.addEventListener("click", function (ev) {
+      if (ev.target.closest("[data-fav]")) return;
+      var ch = list[idx];
+      if (!ch) return;
+      if (isPlayable(ch)) playChannel(ch, firstPlayableLine(ch));
+      else setStatus(channelStatus(ch).text + "。电视版可正常播放。", true);
+    });
   });
 }
 function renderAll() { renderGroups(); renderGrid(); renderNow(); }
@@ -426,8 +473,32 @@ function setStatus(msg, isErr) {
   el.textContent = msg || "";
   el.classList.toggle("err", !!isErr);
 }
+/* Incremented on every channel/line switch: late events from a previous
+   stream (error/playing of the old hls.js or native playback) are ignored
+   instead of tearing down or mislabeling the new channel. */
+var playGen = 0;
 function destroyHls() {
   if (state.hls) { try { state.hls.destroy(); } catch (e) {} state.hls = null; }
+}
+function teardownPlayback() {
+  destroyHls();
+  var video = $("video");
+  try { video.pause(); } catch (e) {}
+  video.onerror = null;
+  video.onplaying = null;
+  video.removeAttribute("src");
+  try { video.load(); } catch (e) {}
+}
+function stepChannel(delta) {
+  var list = visibleChannels();
+  if (!list.length) return;
+  var idx = state.current ? list.findIndex(function (c) { return c.id === state.current.channel.id; }) : -1;
+  // Walk to the next playable channel in that direction (wraps around).
+  for (var k = 1; k <= list.length; k++) {
+    var i = ((idx + delta * k) % list.length + list.length) % list.length;
+    if (isPlayable(list[i])) { playChannel(list[i], firstPlayableLine(list[i])); return; }
+  }
+  setStatus("没有网页可播放的频道（http 线路需在电视版观看）。", true);
 }
 function playChannel(channel, lineIndex) {
   var lines = channel.lines || [];
@@ -444,19 +515,18 @@ function playChannel(channel, lineIndex) {
 function startPlayback(channel, lineIndex, isAutoRetry) {
   var line = channel.lines[lineIndex];
   var video = $("video");
+  var gen = ++playGen;
   $("videoHint").classList.add("hidden");
   setStatus("正在打开「" + channel.name + " · " + (line.name || "线路") + "」…");
-  destroyHls();
-  video.removeAttribute("src");
-  video.load();
+  teardownPlayback();
   var url = line.url;
   var isHls = /\.m3u8(\?|$)/i.test(url) || url.indexOf("m3u8") >= 0;
   var nativeHls = video.canPlayType && video.canPlayType("application/vnd.apple.mpegurl");
   if (!isHls || nativeHls) {
     video.src = url;
-    video.play().catch(function () { setStatus("已加载，点播放器上的播放键开始。"); });
-    video.onerror = function () { onPlayFail(channel, lineIndex, "浏览器没能打开这条线路"); };
-    video.onplaying = function () { setStatus("正在播放：" + channel.name); };
+    video.play().catch(function () { if (gen === playGen) setStatus("已加载，点播放器上的播放键开始。"); });
+    video.onerror = function () { if (gen === playGen) onPlayFail(channel, lineIndex, "浏览器没能打开这条线路"); };
+    video.onplaying = function () { if (gen === playGen) setStatus("正在播放：" + channel.name); };
     return;
   }
   if (typeof Hls === "undefined" || !Hls.isSupported()) {
@@ -468,23 +538,26 @@ function startPlayback(channel, lineIndex, isAutoRetry) {
   hls.loadSource(url);
   hls.attachMedia(video);
   hls.on(Hls.Events.MANIFEST_PARSED, function () {
+    if (gen !== playGen) return;
     try {
       var cap = -1;
       hls.levels.forEach(function (lv, i) { if ((lv.height || 0) <= 1080) cap = i; });
       if (cap >= 0) hls.autoLevelCapping = cap;
     } catch (e) {}
-    video.play().catch(function () { setStatus("已加载，点播放器上的播放键开始。"); });
+    video.play().catch(function () { if (gen === playGen) setStatus("已加载，点播放器上的播放键开始。"); });
   });
   hls.on(Hls.Events.ERROR, function (evt, data) {
+    if (gen !== playGen) return; // stale stream's error must not kill the new channel
     if (!data || !data.fatal) return;
     var reason = "线路打开失败";
     if (data.type === Hls.ErrorTypes.NETWORK_ERROR) reason = "网页暂不支持 · 浏览器跨域限制或线路连不上";
     else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) reason = "网页暂不支持 · 编码不支持或媒体错误";
     onPlayFail(channel, lineIndex, reason);
   });
-  video.onplaying = function () { setStatus("正在播放：" + channel.name + "（" + (line.name || "线路") + "）"); };
+  video.onplaying = function () { if (gen === playGen) setStatus("正在播放：" + channel.name + "（" + (line.name || "线路") + "）"); };
 }
 function onPlayFail(channel, lineIndex, reason) {
+  if (!state.current || state.current.channel.id !== channel.id) return; // already switched away
   var lines = channel.lines || [];
   for (var i = 0; i < lines.length; i++) {
     if (!state.triedLines.has(i) && lineStatus(channel, lines[i]).ok) {
@@ -590,6 +663,14 @@ function init() {
   $("search").addEventListener("input", function (e) { state.search = e.target.value.trim(); renderGrid(); });
   $("onlyPlayable").addEventListener("change", function (e) { state.onlyPlayable = e.target.checked; renderGrid(); });
   $("favBtn").addEventListener("click", function () { if (state.current) toggleFav(state.current.channel.id); });
+  $("prevChBtn").addEventListener("click", function () { stepChannel(-1); });
+  $("nextChBtn").addEventListener("click", function () { stepChannel(1); });
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowDown") { stepChannel(1); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { stepChannel(-1); e.preventDefault(); }
+  });
   $("importUrlBtn").addEventListener("click", importFromUrl);
   $("importFile").addEventListener("change", function (e) { if (e.target.files && e.target.files[0]) importFromFile(e.target.files[0]); e.target.value = ""; });
   $("clearCustom").addEventListener("click", function () {

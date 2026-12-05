@@ -95,3 +95,8 @@ input{font:inherit}
   .card-name{font-size:1rem}
   .brand h1{font-size:1.4rem}
 }
+.step-btns{display:flex;gap:10px;margin-top:10px}
+.step-btn{flex:1;min-height:52px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:1.05rem;padding:10px 16px}
+.step-btn:active{background:var(--accent2);color:#fff}
+.card{cursor:pointer}
+.card:active{border-color:var(--accent)}

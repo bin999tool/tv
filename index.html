@@ -56,6 +56,10 @@
           <span id="nowName" class="now-name">未选择频道</span>
           <button id="favBtn" type="button" class="fav-btn hidden">☆ 收藏</button>
         </div>
+        <div class="step-btns">
+          <button id="prevChBtn" type="button" class="step-btn">◀ 上一台</button>
+          <button id="nextChBtn" type="button" class="step-btn">下一台 ▶</button>
+        </div>
         <div id="nowEpg" class="now-epg"></div>
         <div id="lineBtns" class="line-btns"></div>
         <div id="playStatus" class="play-status" role="status"></div>
@@ -78,8 +82,8 @@
       </div>
     </section>
     <footer class="foot">
-      <p>节目单与频道数据自动更新。标「待添加源」的频道还没有官方公开线路，可在管理台添加后这里自动同步；标「网页暂不支持」的是浏览器限制，电视版可正常播放。</p>
-      <p><a href="admin.html">网页管理台</a>（改频道、开屏、订阅用，需口令）</p>
+      <p>节目单与频道数据自动更新。标「待添加源」的频道还没有可用线路，线路更新后这里自动同步；标「网页暂不支持」的是浏览器限制（多为 http 线路），电视版可正常播放。点频道卡片即可换台，也可用播放器下方的「上一台 / 下一台」。</p>
+      <p><a href="admin.html">管理入口</a>（维护频道数据用，需口令）</p>
     </footer>
   </main>
 </div>
