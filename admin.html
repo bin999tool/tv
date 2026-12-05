@@ -60,6 +60,34 @@
     <div id="channelList"></div>
   </section>
 
+  <section class="card" id="huntCard">
+    <h2>一键搜源（自动补线路）</h2>
+    <p class="note">自动搜 GitHub 上的社区直播源，按频道名匹配线路并逐条测试，能播的一键补进节目单。网页测线受浏览器跨域限制：测不了的线路会标「无法在网页验证」，不等于失效，仍可加入；手机 APP管理台里测线更准。补完点下方「保存到 GitHub」才同步到电视。</p>
+    <h3>源列表</h3>
+    <div id="huntRegistryList"></div>
+    <div class="row">
+      <input id="huntNewName" type="text" placeholder="新源名字（可空）">
+      <input id="huntNewUrl" type="url" placeholder="新源地址（m3u/txt 链接）">
+      <select id="huntNewFormat" aria-label="源格式">
+        <option value="auto">自动识别</option>
+        <option value="m3u">M3U</option>
+        <option value="txt">TXT</option>
+      </select>
+      <button id="huntAddList" type="button">＋ 添加源</button>
+      <button id="huntSaveRegistry" type="button" class="primary">保存源列表</button>
+    </div>
+    <p id="huntRegistryMsg" class="state"></p>
+    <div class="row">
+      <button id="huntStart" type="button" class="primary big">开始搜源</button>
+      <span id="huntProgress" class="state"></span>
+    </div>
+    <div id="huntSummary"></div>
+    <div class="row">
+      <button id="huntBulk" type="button" class="primary hidden">一键补齐没线路的频道</button>
+    </div>
+    <div id="huntResults"></div>
+  </section>
+
   <section class="card hidden" id="editorCard">
     <h2 id="editorTitle">编辑频道</h2>
     <label>频道名<input id="edName" type="text"></label>

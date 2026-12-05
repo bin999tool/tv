@@ -71,4 +71,14 @@ label input,label select{margin-top:4px}
 .save-bar .state{margin-right:auto}
 .save-msg{max-width:1100px;margin:10px auto;width:calc(100% - 28px);color:var(--accent);white-space:pre-wrap}
 .save-msg.err{color:#ff9c9c}
+.hunt-ch{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--panel2)}
+.hunt-ch h4{margin:0 0 6px;font-size:1.05rem}
+.hunt-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.hunt-line .u{flex:1 1 220px;word-break:break-all;font-size:.85rem;color:var(--muted)}
+.badge.playable{color:#7fe0b2;border-color:var(--ok)}
+.badge.geo{color:#ffd27f;border-color:var(--accent)}
+.badge.dead{color:#ff9c9c;border-color:var(--bad)}
+.badge.unver{color:var(--muted)}
+.hunt-progressbar{height:10px;border-radius:6px;background:var(--panel);border:1px solid var(--border);overflow:hidden;margin:8px 0}
+.hunt-progressbar i{display:block;height:100%;background:var(--ok);width:0}
 @media (max-width:640px){.ch-row .nm{flex-basis:100%}}
