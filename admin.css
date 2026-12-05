@@ -79,6 +79,12 @@ label input,label select{margin-top:4px}
 .badge.geo{color:#ffd27f;border-color:var(--accent)}
 .badge.dead{color:#ff9c9c;border-color:var(--bad)}
 .badge.unver{color:var(--muted)}
+.hunt-group-head{margin:18px 0 8px;font-size:1.05rem;font-weight:700;color:var(--accent)}
+.hunt-pick{flex:0 0 auto}
+.hunt-pick input{width:26px;height:26px;min-height:26px}
+.hunt-um-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.hunt-um-controls input{flex:1 1 160px;width:auto}
+.hunt-um-controls select{flex:1 1 140px;width:auto}
 .hunt-progressbar{height:10px;border-radius:6px;background:var(--panel);border:1px solid var(--border);overflow:hidden;margin:8px 0}
 .hunt-progressbar i{display:block;height:100%;background:var(--ok);width:0}
 @media (max-width:640px){.ch-row .nm{flex-basis:100%}}
