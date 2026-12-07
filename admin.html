@@ -91,19 +91,19 @@
 
   <section class="card" id="vodCard">
     <h2>点播源</h2>
-    <p class="note">给电视的点播功能加源：CMS 接口（苹果CMS 的 api.php/provide/vod 地址）或 TVBox 配置地址都可以。点播源不内置，全部由你自己添加；保存后电视的点播页就能用。网页测源受浏览器跨域限制：测不了会标「无法在网页验证」，不等于失效，手机管理端里测更准。</p>
+    <p class="note">给电视的点播功能加源：接口地址或 TVBox 配置地址都可以。接口地址是点播源的接口链接，TVBox 配置会自己展开里面的源。点播源不内置，全部由你自己添加；保存后电视的点播页就能用。网页测源受浏览器跨域限制：测不了会标「无法在网页验证」，不等于失效，手机管理端里测更准。</p>
     <div id="vodList"></div>
     <div class="row">
       <input id="vodName" type="text" placeholder="源名称（比如：我的影视源）">
-      <input id="vodUrl" type="url" placeholder="源地址 https://…/api.php/provide/vod/">
+      <input id="vodUrl" type="url" placeholder="源地址（粘贴源的接口链接）">
       <select id="vodType" aria-label="源类型">
-        <option value="cms-json">CMS 接口</option>
+        <option value="cms-json">接口地址</option>
         <option value="tvbox-config">TVBox 配置</option>
       </select>
       <button id="vodAdd" type="button" class="primary">＋ 添加源</button>
     </div>
     <div class="row">
-      <input id="vodTvboxUrl" type="url" placeholder="TVBox 配置地址（导入里面的 CMS 源）">
+      <input id="vodTvboxUrl" type="url" placeholder="TVBox 配置地址（导入里面的源）">
       <button id="vodImport" type="button">导入 TVBox 配置</button>
       <button id="vodSave" type="button" class="primary">保存点播源</button>
     </div>
